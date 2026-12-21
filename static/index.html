@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FieldPulse AI — Twilio ConversationRelay Emergency Dispatch</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-logo">FP</div>
+      <div>
+        <h1>FieldPulse AI <span class="badge-twilio">Twilio ConversationRelay</span></h1>
+        <p class="subtitle">Real-Time Autonomous Emergency Dispatch Voice Agent • Track 1: The Voice AI Agent</p>
+      </div>
+    </div>
+    <div class="header-actions">
+      <span id="modeBadge" class="status-pill">Checking runtime…</span>
+      <button id="btnRunDemo" class="btn btn-primary">▶ Run Live Barge-In Call Demo</button>
+      <button id="btnReset" class="btn btn-ghost">↺ Reset State</button>
+    </div>
+  </header>
+
+  <section class="kpi-strip">
+    <div class="kpi-card">
+      <span class="kpi-label">Active Calls</span>
+      <strong id="kpiActiveCalls" class="kpi-value cyan">0</strong>
+    </div>
+    <div class="kpi-card">
+      <span class="kpi-label">Open Dispatches</span>
+      <strong id="kpiOpenOrders" class="kpi-value emerald">0</strong>
+    </div>
+    <div class="kpi-card">
+      <span class="kpi-label">P1 Critical Incidents</span>
+      <strong id="kpiCritical" class="kpi-value red">0</strong>
+    </div>
+    <div class="kpi-card">
+      <span class="kpi-label">Barge-Ins Handled</span>
+      <strong id="kpiBargeIns" class="kpi-value amber">0</strong>
+    </div>
+    <div class="kpi-card">
+      <span class="kpi-label">Avg TTFT Latency</span>
+      <strong id="kpiTtft" class="kpi-value cyan">0 ms</strong>
+    </div>
+    <div class="kpi-card">
+      <span class="kpi-label">Twilio SMS Sent</span>
+      <strong id="kpiSms" class="kpi-value emerald">0</strong>
+    </div>
+  </section>
+
+  <main class="grid-3">
+    <!-- COLUMN 1: LIVE CONVERSATIONRELAY CALL & TRANSCRIPT -->
+    <section class="panel">
+      <div class="panel-header">
+        <h2>📞 Live ConversationRelay Call</h2>
+        <span id="callStatusPill" class="pill-muted">Standby</span>
+      </div>
+
+      <div class="call-controls">
+        <div class="control-row">
+          <button id="btnConnectCall" class="btn btn-sm btn-emerald">Start WS Call</button>
+          <button id="btnInterrupt" class="btn btn-sm btn-amber" disabled>⚡ Barge-In Interrupt</button>
+          <button id="btnDtmf0" class="btn btn-sm btn-ghost" disabled>DTMF 0 (Escalate)</button>
+          <button id="btnEndCall" class="btn btn-sm btn-red" disabled>Hang Up</button>
+        </div>
+        <div class="prompt-bar">
+          <input id="callerInput" type="text" placeholder="Speak as caller (e.g. Burst pipe at 742 Evergreen Ave Unit 4A)…" />
+          <button id="btnSendPrompt" class="btn btn-sm btn-primary">Send Prompt</button>
+        </div>
+      </div>
+
+      <div id="streamingBanner" class="streaming-banner hidden">
+        <span class="pulse-dot"></span>
+        <span id="streamingText">Agent streaming TTS tokens…</span>
+      </div>
+
+      <div id="transcriptFeed" class="feed-list">
+        <div class="empty-state">Click <strong>Run Live Barge-In Call Demo</strong> or <strong>Start WS Call</strong> to stream a live ConversationRelay session.</div>
+      </div>
+    </section>
+
+    <!-- COLUMN 2: LIVE DISPATCH BOARD & TECHNICIANS -->
+    <section class="panel">
+      <div class="panel-header">
+        <h2>🚨 Autonomous Dispatch Board</h2>
+        <span class="pill-cyan">SQLite Live State</span>
+      </div>
+
+      <div id="workOrdersList" class="card-stack">
+        <div class="empty-state">No work orders yet. When a caller reports an emergency, FieldPulse AI triages severity, assigns the nearest certified technician, and dispatches in real time.</div>
+      </div>
+
+      <div class="sub-header">
+        <h3>👷 Certified Field Fleet</h3>
+        <span class="muted-small">Auto-matched by trade &amp; ETA</span>
+      </div>
+      <div id="techGrid" class="tech-grid"></div>
+    </section>
+
+    <!-- COLUMN 3: TOOL CALLS, SMS & WIRE INSPECTOR -->
+    <section class="panel">
+      <div class="panel-header">
+        <h2>⚙️ Tool Calls, Twilio SMS &amp; Wire</h2>
+        <div class="tabs">
+          <button class="tab active" data-tab="tools">Tools</button>
+          <button class="tab" data-tab="sms">SMS</button>
+          <button class="tab" data-tab="wire">Wire / Outbound</button>
+        </div>
+      </div>
+
+      <div id="tab-tools" class="tab-content active">
+        <div id="toolFeed" class="feed-list compact">
+          <div class="empty-state">Autonomous tool calls (<code>assess_triage_severity</code>, <code>match_and_dispatch_technician</code>, <code>update_active_work_order</code>, <code>send_dispatch_sms</code>) appear here with latency.</div>
+        </div>
+      </div>
+
+      <div id="tab-sms" class="tab-content">
+        <div class="sms-sim-bar">
+          <button id="btnSmsStatus" class="btn btn-sm btn-ghost">Simulate Inbound SMS: STATUS</button>
+          <button id="btnSmsArrived" class="btn btn-sm btn-emerald">Simulate Inbound SMS: ARRIVED</button>
+        </div>
+        <div id="smsFeed" class="feed-list compact">
+          <div class="empty-state">Twilio SMS confirmations and two-way webhook replies appear here.</div>
+        </div>
+      </div>
+
+      <div id="tab-wire" class="tab-content">
+        <div class="outbound-box">
+          <label for="outboundPhone">Trigger Outbound Twilio Call (E.164):</label>
+          <div class="prompt-bar">
+            <input id="outboundPhone" type="text" value="+15550192027" placeholder="+15551234567" />
+            <button id="btnOutbound" class="btn btn-sm btn-primary">Dial Outbound</button>
+          </div>
+          <div id="outboundResult" class="muted-small"></div>
+        </div>
+        <div class="sub-header">
+          <h3>ConversationRelay JSON Wire Frames</h3>
+        </div>
+        <div id="wireFeed" class="wire-log">
+          <div class="empty-state">Live <code>setup</code>, <code>prompt</code>, <code>interrupt</code>, and <code>text</code> frames appear here.</div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

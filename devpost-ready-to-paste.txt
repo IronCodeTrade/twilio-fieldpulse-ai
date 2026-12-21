@@ -1,0 +1,45 @@
+PROJECT NAME
+FieldPulse AI — Real-Time Autonomous Emergency Dispatch Voice Agent
+
+TAGLINE
+A Twilio ConversationRelay voice AI dispatcher that handles mid-sentence barge-ins, triages life-safety emergencies, dispatches certified technicians, and closes the loop via two-way Twilio SMS.
+
+TRACK
+Track 1: The Voice AI Agent
+
+INSPIRATION
+When a water main bursts at 2:15 AM, a commercial freezer fails, or flooding reaches a live electrical panel, callers are panicked, hands-free, and speaking in fragments. Traditional IVR menus ("Press 1 for plumbing...") and hold music waste critical minutes. Even basic voice bots fail in emergencies because they cannot handle real-world callers who interrupt mid-sentence to correct a unit number or report a sudden electrical hazard. We built FieldPulse AI to prove that a real-time Twilio ConversationRelay agent can do big, life-safety operational work — not small talk.
+
+WHAT IT DOES
+FieldPulse AI answers emergency phone calls on the first ring over Twilio ConversationRelay and converts chaotic spoken reports into structured, audited field dispatch operations:
+1. Real-Time Speech & Mid-Sentence Barge-In: Streams word-by-word responses over WebSockets and cancels in-flight TTS within milliseconds whenever Twilio sends an interrupt event, preserving utteranceUntilInterrupt so conversation memory stays accurate.
+2. Autonomous Triage & Technician Matching: Executes five real backend tools during the live call — classifying P1-CRITICAL vs P2-URGENT severity, giving immediate safety instructions, querying a SQLite roster of certified field technicians by specialty and ETA, and dispatching the nearest unit.
+3. Live Mid-Call Corrections & Multi-Hazard Escalation: If a caller interrupts mid-sentence ("Wait, it is actually Unit 4B, and water is pouring onto the electrical panel!"), FieldPulse AI updates the active work order in place, upgrades it to P1-CRITICAL Multi-Hazard, releases the single-trade plumber, and immediately reassigns a dual-trade rapid-response technician with a faster ETA.
+4. Two-Way Twilio SMS Loop: Sends instant SMS dispatch confirmations and urgent hazard updates via the official Twilio Python SDK, and processes inbound caller/technician SMS replies (STATUS, ETA, ARRIVED, CANCEL) via a signed TwiML webhook.
+5. Mission Control Dashboard & Outbound Call Trigger: Streams every turn, barge-in event, tool latency, SMS message, and raw ConversationRelay JSON wire frame to a real-time WebSocket dashboard, including a one-click Outbound Twilio Call trigger for judges.
+
+HOW WE BUILT IT
+- Voice Transport: Official Twilio Python SDK generating <Connect><ConversationRelay interruptible="true" dtmfDetection="true" /> TwiML on POST /twiml/voice, paired with a spec-compliant FastAPI WebSocket server on WS /ws/conversation-relay handling setup, prompt, interrupt, dtmf, and error frames.
+- AI Orchestrator & Tool Layer: Dual-mode orchestration supporting Google Gemini Flash for natural spoken phrasing plus a zero-cost deterministic local NLU fallback for offline testing and guaranteed reliability, backed by five structured SQLite + Twilio dispatch tools.
+- Security & Two-Way Messaging: Full HMAC-SHA1 X-Twilio-Signature validation using Twilio RequestValidator on both POST /twiml/voice and POST /twiml/sms, plus POST /api/calls/outbound using client.calls.create.
+- Real-Time UI & Verification: Vanilla HTML/CSS/JavaScript Mission Control dashboard connected via WS /ws/dashboard and WS /ws/conversation-relay, verified with 8 end-to-end pytest tests (passing in 0.64 seconds) and headless Playwright browser verification.
+
+CHALLENGES WE RAN INTO
+- Preventing false entity overrides during natural closing remarks: Early testing showed that a naive regex for "ste" (Suite) could match inside the word "stepped" when a caller said "we stepped away from the panel," corrupting the unit number. Adding strict word-boundary matching and prioritizing closing-intent checks solved this cleanly and is now locked down by a dedicated regression test.
+- Keeping barge-in cancellation instantaneous without corrupting turn state: We wired an asyncio.Event per active response stream so an incoming ConversationRelay interrupt frame aborts token generation immediately while logging the exact partial speech heard by the caller.
+
+ACCOMPLISHMENTS THAT WE ARE PROUD OF
+- True spec-compliant Twilio ConversationRelay WebSocket implementation with live mid-sentence barge-in, DTMF escalation, and raw wire-frame inspection.
+- Sub-200ms measured average time to first token (151.1 ms) with 5 real autonomous tool calls executing in under 3 ms each.
+- Zero-cost Sandbox Mode + Docker packaging so any judge can run the full WebSocket voice simulation locally in 30 seconds or connect a real Twilio phone number in 2 minutes.
+
+WHAT WE LEARNED
+Designing voice-first agents requires optimizing for interruptions, short spoken sentences without markdown clutter, and live state mutation when callers change their minds mid-call. Pairing Twilio ConversationRelay with deterministic tool execution gives the speed and natural feel of an LLM with the safety guarantees of a real dispatch database.
+
+WHAT IS NEXT FOR FIELDPULSE AI
+- Adding Twilio Verify for caller identity verification on commercial facility accounts.
+- Integrating live GPS technician telemetry and automated outbound follow-up calls 15 minutes after ARRIVED confirmation.
+- Expanding multilingual emergency triage (English, Polish, Spanish) using ConversationRelay dynamic language switching.
+
+BUILT WITH
+Twilio ConversationRelay, Twilio Programmable Voice, Twilio Programmable SMS, Python, FastAPI, WebSockets, Google Gemini Flash, Deepgram, ElevenLabs, SQLite, HTML5, CSS3, JavaScript, Docker, Pytest
